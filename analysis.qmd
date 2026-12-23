@@ -1,0 +1,219 @@
+---
+title: "Airline Reliability Beyond Averages"
+subtitle: "Analysis of Flight Departure Delays Using NYC Flights Data"
+author: "Debbie Attelus"       
+date: 2026-05-03
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    code-fold: show
+    self-contained: true
+    theme: cosmo
+jupyter: python3
+execute:
+  echo: false
+---
+
+## Introduction
+
+Air travel delays can affect connecting flights, travel schedules, and the overall passenger experience. For many travelers, choosing a reliable airline can make the difference between a smooth trip and a stressful one.
+
+This report examines how average departure delays vary across airlines using flight data from New York City in 2013. The goal is to identify which airlines appear most reliable based on their average departure performance. The intended audience includes travelers and individuals planning flights who want accessible, data-driven insight into airline performance before booking a flight.
+
+## Data Preperation
+
+The dataset used in this analytical report is nycflights13::flights from Rdatasets. This dataset contains information on New York City flights in 2013, including time variables (month, day, and hour), airline identifiers (carrier), airport locations (origin and destination), delay measures (departure delay and arrival delay), and trip characteristics such as air time and flight distance.
+
+Before beginning the analysis, the data was cleaned and prepared for statistical comparison. Unnecessary columns, such as index columns created during import, were removed to improve clarity. Flights with missing departure delay values were also removed so that incomplete observations would not affect the averages or weaken the reliability of the analysis.
+
+The primary measurement chosen for this report is departure delay (dep_delay). Departure delay serves as a useful measure of airline efficiency because it reflects whether flights leave according to their scheduled departure times. It is also closely connected to operational processes that airlines can directly influence, such as boarding procedures, luggage handling, aircraft preparation, and crew scheduling. Because of this, departure delay provides a meaningful indicator of airline operational reliability.
+
+To compare airline performance, the data was grouped by carrier and summarized using descriptive statistics. A summary statistics table was created that includes the average departure delay, median departure delay, standard deviation, and total number of flights for each airline. The standard deviation helps measure consistency in performance, while the number of flights provides context for how much data supports each airline’s results.
+
+Finally, airlines were sorted from the lowest average departure delay to the highest average departure delay to support clearer comparison in the visual analysis.
+
+```{python}
+import pandas as pd
+import numpy as np
+import plotly.express as px
+import plotly.graph_objects as go
+```
+
+```{python}
+URL= "https://vincentarelbundock.github.io/Rdatasets/csv/nycflights13/flights.csv"
+df= pd.read_csv(URL).drop(columns="rownames")
+
+```
+
+```{python}
+
+df2 = df.dropna(subset=["dep_delay"])
+
+summary = (
+    df2.groupby("carrier", as_index=False)
+    .agg(
+        avg_dep_delay=("dep_delay", "mean"),
+        std_dep_delay=("dep_delay", "std"),
+        median_dep_delay=("dep_delay", "median"),
+        n_flights=("dep_delay", "size")
+    )
+)
+
+summary = summary.sort_values("avg_dep_delay")
+
+
+summary2 = summary.rename(columns={
+    "carrier": "Airline",
+    "avg_dep_delay": "Average Departure Delay (min)",
+    "median_dep_delay": "Median Departure Delay (min)",
+    "std_dep_delay": "Delay Variability (Std Dev)",
+    "n_flights": "Number of Flights"
+})
+summary2
+```
+
+## Findings
+**Figure 1. The comparison of average departure delays across the 16 airlines in the dataset.** 
+```{python}
+fig = px.bar(
+    summary,
+    x="carrier",
+    y="avg_dep_delay",
+    title="Average Departure Delay by Airline",
+    labels={
+        "carrier": "Airline",
+        "avg_dep_delay": "Average Departure Delay (minutes)"
+    }
+)
+
+fig.show()
+
+```
+
+### Interpretation
+This bar chart displays the average departure delay across different airlines in the dataset. A bar chart works best here because it allows for direct comparison of a numerical value (average departure delay) across multiple categorical groups (airlines).
+
+The chart compares the average departure delays between airlines, with some carriers performing better than others in terms of departing closer to their scheduled time. For example, airlines such as US appear to have lower average departure delays, while airlines such as F9 show higher average delays.
+
+One limitation of this visualization is that it summarizes each airline using only the mean value, which can hide variation within each airline’s performance.
+
+**Figure 2. Distribution of departure delays across all flights in the dataset.** 
+```{python}
+fig = px.histogram(
+    df2,
+    x="dep_delay",
+    nbins=100,
+    title="Distribution of Departure Delays",
+    labels={
+        "dep_delay": "Departure Delay (minutes)",
+    
+    }
+)
+fig.update_layout(
+    yaxis_title="Count of Flights"
+)
+fig.show()
+```
+
+#### Interpretation
+
+This histogram displays the distribution of departure delays across all flights in the dataset. The departure delay range is divided into 100 intervals to show a detailed but still representative distribution of flight delays. It shows how departure delays are spread overall. The histogram appears to be right-skewed, which suggests that most flights depart close to their scheduled time, while a smaller number of flights experience much larger delays.
+
+There also appear to be extreme outliers, with some flights reaching delays of nearly 900 minutes, although these seem to be rare occurrences with very low frequency. There are also flights that depart earlier than scheduled, shown by the negative values, but these early departures appear to be smaller in magnitude compared to the larger positive delays.
+
+This suggests that although many flights depart close to on time, extreme late departures may influence the average departure delays seen in the previous chart.
+
+
+**Figure 3. The comparison of departure delay variability across the 16 airlines in the dataset.**  
+```{python}
+
+summary = summary.sort_values("std_dep_delay")
+fig = px.bar(
+    summary,
+    x="carrier",
+    y="std_dep_delay",
+    title="Variability of Departure Delays by Airline",
+    labels={
+        "carrier": "Airline",
+        "std_dep_delay": "Standard Deviation of Departure Delay (minutes)"
+    }
+)
+
+fig.show()
+```
+
+
+#### Interpretation
+
+This bar chart displays the variability of departure delays across different airlines in the dataset. A bar chart works best here because it allows for direct comparison of a numerical value, which is the standard deviation of departure delay, across multiple categorical groups, which are the airlines.
+
+The chart compares how much departure delays differ from their average value for each airline. A lower standard deviation indicates that departure delays are more consistent and predictable, while a higher standard deviation indicates more variation and less predictability. This directly relates to airline reliability, since a more consistent airline may be more dependable for travelers.
+
+Based on the chart, airline HA has the highest standard deviation of departure delay at around 74 minutes. In contrast, US has one of the lowest standard deviations at around 28 minutes. F9, which had the highest average departure delay in Figure 1, also shows relatively high variability at around 58 minutes. This suggests that some airlines not only have higher average delays but also less consistent performance.
+
+**Figure 4. The number of flights used across the 16 airlines in the dataset.** 
+```{python}
+summary = summary.sort_values("n_flights")
+fig = px.bar(
+    summary,
+    x="carrier",
+    y="n_flights",
+    title="Number of Flights per Airline",
+    labels={
+        "carrier": "Airline",
+        "n_flights": "Number of Flights"
+    }
+)
+
+fig.show()
+```
+
+#### Interpretation
+
+This bar chart compares the number of flights used for each airline. Based on the chart, airline UA has the highest number of flights in the dataset, with approximately 58,000 flights. In contrast, the US airline, which showed relatively low average departure delay and low variability in earlier figures, has around 20,000 flights.
+
+This difference in sample size is important because it affects how reliable comparisons between airlines are. Airlines with more flights provide more stable estimates of average delay and variability, while airlines with fewer flights may have less reliable summaries.
+
+For example, although UA has a large number of flights, its performance ranking in earlier figures (mean and variability of departure delay) should be interpreted with more confidence due to the large sample size. In contrast, airlines with fewer flights may show more uncertainty in their estimated performance metrics.
+
+The four charts compare different metrics in order to answer the question of which airline appears most reliable. While the main variable of interest is departure delay, it does not fully capture reliability on its own. Therefore, additional factors such as variability and the number of flights for each airline are also considered.
+
+Figure 1 compares the average departure delay across different airlines. Overall, airlines can be grouped into lower, medium, and higher average delay categories. For example, US has one of the lowest average departure delays at around 4 minutes, while F9 has one of the highest at around 20 minutes.
+
+Figure 2 shows the distribution of departure delays across all flights. This shows that most flights are clustered around small delay values, meaning many flights depart close to their scheduled time. However, there are also extreme delays, which can influence the averages shown in Figure 1.
+
+Figure 3 shows the variability of departure delays across airlines. This indicates how consistent each airline is in its departure performance. Some airlines show higher variability, meaning their delays are less predictable, while others are more consistent. HA has relatively high variability despite having a low average delay, while US shows both low average delay and lower variability.
+
+Figure 4 shows the number of flights used for each airline. This is important because airlines with more flights, such as UA, provide more reliable estimates of performance. UA has the highest number of flights but is not among the best or worst in terms of average delay. In contrast, airlines such as HA have fewer flights, which may make their estimates less stable.
+
+Taken together, these charts suggest that airline reliability cannot be fully understood using average departure delay alone. Both the distribution of delays, the consistency of performance, and the sample size must be considered to form a more complete interpretation of airline reliability.
+
+
+
+## Limitations
+
+The limitations of this analysis are that it does not tell the full story of airline reliability. There are many factors that come into play when evaluating flight performance. Although this report considers different measures such as mean departure delay, variability, distribution, and sample size, the charts and table still do not fully capture how extreme outliers can influence the perceived performance of an airline.
+
+Another limitation is that one year of flight data is not enough to generalize broadly about airline reliability. Airline performance can vary across different years due to changing conditions. In addition, some airlines may not have enough data to make fully reliable estimates, which can affect the stability of their summary statistics.
+
+This analysis also does not account for external factors such as weather conditions, seasonal effects, time of year, or airport congestion, all of which can significantly influence departure delays. As a result, the observed patterns may not fully reflect the underlying causes of delay.
+
+
+
+## Conclusion
+
+Overall, this analysis demonstrates that multiple factors must be considered when evaluating airline reliability. Relying on a single measure alone does not always provide a complete understanding of performance, as different perspectives such as average delay, consistency, and sample size can influence interpretation.
+
+Based on the results, airlines such as US (US Airways) and UA (United Airlines) appear to show relatively strong performance in terms of departure delay. US Airways shows a lower average departure delay along with moderate variability, suggesting relatively consistent performance, although it does not have the largest number of flights in the dataset. United Airlines has a larger number of flights, which strengthens the reliability of its estimates, and it also demonstrates moderate average delays with relatively stable variation.
+
+However, there is still uncertainty in these interpretations. Some airlines have smaller sample sizes, which can make their averages less stable and more sensitive to extreme values. As a result, conclusions about overall airline reliability should be interpreted carefully and considered as indicative rather than absolute.
+
+This analysis should therefore be used as supportive evidence rather than a definitive ranking of airline performance.
+
+
+
+## Next Step
+
+If more time were available, further analysis could improve the understanding of airline reliability. One extension would be to analyze airports rather than only airlines, since delays may depend heavily on specific origin and destination combinations. Additionally, incorporating external data such as weather conditions or airport congestion could help explain some of the variation in departure delays. Finally, a deeper analysis of uncertainty, such as confidence intervals for averages and variability, would help assess how stable the current conclusions are.
+
